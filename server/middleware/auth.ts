@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from "express";
+import { storage } from "../storage";
 import { SESSION_COOKIE, verifySession } from "../security";
 
 // Augment Express's Request with the authenticated identity.
@@ -18,6 +19,7 @@ declare global {
  * `/api` mount prefix (e.g. "/login"). Regexes allow the dynamic PWA-icon paths.
  */
 const PUBLIC: Array<{ method: string; test: (path: string) => boolean }> = [
+  { method: "GET", test: (p) => ["/auth/google/config", "/auth/google/start", "/auth/google/callback"].includes(p) },
   { method: "POST", test: (p) => p === "/login" },
   { method: "POST", test: (p) => p === "/guest-login" },
   { method: "GET", test: (p) => p === "/settings/pwa-icon.png" },
@@ -69,7 +71,7 @@ function guestEventScopeOk(path: string, eventId: number): boolean {
   return true;
 }
 
-export function authenticate(req: Request, res: Response, next: NextFunction) {
+export async function authenticate(req: Request, res: Response, next: NextFunction) {
   const path = req.path; // path within the /api router, e.g. "/users"
   if (isPublic(req.method, path)) return next();
 
@@ -86,8 +88,16 @@ export function authenticate(req: Request, res: Response, next: NextFunction) {
     return next();
   }
 
-  req.userId = session.userId;
-  req.userRoles = session.roles || [];
+  // Membership and permissions are live database state, not a 30-day snapshot.
+  if (session.kind !== "member") return res.status(401).json({ error: "Authentication required" });
+  try {
+    const user = await storage.getUser(session.userId);
+    if (!user || user.archived) return res.status(403).json({ error: "Account deactivated. Contact your coach." });
+    req.userId = user.id;
+    req.userRoles = user.roles || [];
+  } catch {
+    return res.status(503).json({ error: "Membership could not be checked. Try again." });
+  }
 
   // Trust the session, never the client, for "who is acting". Existing routes
   // read the actor id from these body/query fields to run role checks and set

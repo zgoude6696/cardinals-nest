@@ -1,3 +1,4 @@
+import SchoolAccountRequests from "./SchoolAccountRequests";
 import React, { useState, useMemo, useEffect } from 'react';
 import { User, AppState, Role, Department, TaskStatus, TimeEntry, TimeEntryAudit, MemberProductivity } from '../types';
 import { Plus, Search, Mail, Trash2, Trophy, BarChart2, AlertCircle, X, Shield, Settings, Key, UserPlus, Edit3, Lock, Eye, EyeOff, Check, Clock, History, VolumeX, Volume2, ShieldCheck, ShieldOff, Award, Download, LayoutList, Archive, ArchiveRestore, Loader2 } from 'lucide-react';
@@ -429,6 +430,7 @@ const TeamManagement: React.FC<TeamProps> = ({ state, onAddUser, onUpdateUser, o
 
   return (
     <div className="space-y-6 md:space-y-12 animate-in fade-in duration-700">
+      {isCoach && <SchoolAccountRequests users={state.users} />}
         <div className="flex flex-col gap-4">
             <div className="flex flex-col sm:flex-row gap-3 md:gap-4">
                 <div className="relative flex-1">

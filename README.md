@@ -31,3 +31,7 @@ Required Notice: Copyright FRC 10991 Piobyte (2026)
 ## License
 
 Copyright FRC 10991 Piobyte (2026). Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md) — free to use, modify, and share for noncommercial purposes; commercial use requires permission from FRC 10991 Piobyte.
+
+## School Google sign-in
+
+Optional school-only Google sign-in preserves existing member records. See [setup, coach approval, persistence and testing](docs/google-school-sign-in.md).

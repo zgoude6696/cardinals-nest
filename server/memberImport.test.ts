@@ -42,6 +42,7 @@ let failure = '';
 Object.assign(storage, {
   getTeamSettings: async () => settings,
   getUsers: async () => users,
+  getUser: async (id: number) => users.find(u => u.id === id),
   getUserByUsername: async (username: string) => users.find(u => u.username === username),
   createUser: async (data: any) => {
     if (data.username === failure) throw new Error(`DB details that must not escape: ${secret}`);
@@ -54,6 +55,7 @@ const server = app.listen(0, '127.0.0.1');
 await new Promise<void>(resolve => server.once('listening', resolve));
 const base = `http://127.0.0.1:${(server.address() as any).port}`;
 async function request(path: string, body: object, roles?: string[], guest = false) {
+  users[0].roles = roles || []; // Authentication now reads current membership from storage.
   const token = guest ? signSession({ kind: 'guest', eventId: 1 }) : roles ? signSession({ kind: 'member', userId: 1, roles }) : '';
   if (path.endsWith('/commit')) body = { selectedRows: [2,3,4,5,6], ...body };
   return fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: `${SESSION_COOKIE}=${token}` }, body: JSON.stringify(body) });

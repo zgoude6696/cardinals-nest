@@ -17,6 +17,22 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true }).default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
+// Google identities are linked once to an existing member; sign-in never resets roles.
+export const googleIdentities = pgTable("google_identities", {
+  subject: text("subject").primaryKey(),
+  email: text("email").notNull(),
+  name: text("name").notNull(),
+  userId: integer("user_id").unique().references(() => users.id, { onDelete: "set null" }),
+  blocked: boolean("blocked").notNull().default(false),
+  approvedBy: integer("approved_by").references(() => users.id, { onDelete: "set null" }),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+export const googleLoginAttempts = pgTable("google_login_attempts", {
+  state: text("state").primaryKey(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
 export const projects = pgTable("projects", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
