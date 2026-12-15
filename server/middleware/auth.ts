@@ -19,7 +19,6 @@ declare global {
  * `/api` mount prefix (e.g. "/login"). Regexes allow the dynamic PWA-icon paths.
  */
 const PUBLIC: Array<{ method: string; test: (path: string) => boolean }> = [
-  { method: "GET", test: (p) => ["/auth/google/config", "/auth/google/start", "/auth/google/callback"].includes(p) },
   { method: "POST", test: (p) => p === "/login" },
   { method: "POST", test: (p) => p === "/guest-login" },
   { method: "GET", test: (p) => p === "/settings/pwa-icon.png" },

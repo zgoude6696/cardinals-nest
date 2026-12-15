@@ -12,8 +12,6 @@ import { authenticate } from "./middleware/auth";
 import { getTeamTimezone } from "./services/teamTime";
 import { SESSION_SECRET } from "./security";
 
-import { ensureGoogleMembershipSchema } from "./googleMembership";
-import googleAuthRouter from "./routes/googleAuth";
 import usersRouter from "./routes/users";
 import projectsRouter from "./routes/projects";
 import tasksRouter from "./routes/tasks";
@@ -75,8 +73,6 @@ async function initializeDatabase() {
     }
     console.log("✅  Schema push complete.");
   }
-
-  await ensureGoogleMembershipSchema();
 
   // Auto-seed demo accounts if the users table is empty
   try {
@@ -163,7 +159,6 @@ if (isProduction) {
 // Gate every /api route behind a valid session (public allowlist inside).
 app.use("/api", authenticate);
 
-app.use("/api", googleAuthRouter);
 app.use("/api", usersRouter);
 app.use("/api", projectsRouter);
 app.use("/api", tasksRouter);

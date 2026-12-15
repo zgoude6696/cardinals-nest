@@ -1,4 +1,3 @@
-import SchoolSignIn from "./components/SchoolSignIn";
 import { APP_NAME, resolveTeamBrand } from './shared/branding';
 import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
@@ -477,7 +476,6 @@ const App: React.FC = () => {
             </div>
           ) : (
             <>
-              <SchoolSignIn />
               <form onSubmit={(e) => {
                 e.preventDefault();
                 const username = (e.currentTarget.elements.namedItem('username') as HTMLInputElement).value;
