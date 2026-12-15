@@ -76,7 +76,9 @@ const App: React.FC = () => {
     localStorage.setItem('piobyte_dark_mode', String(darkMode));
   }, [darkMode]);
 
+  const memberRevision = useRef(0);
   const fetchData = useCallback(async () => {
+    const revision = memberRevision.current;
     try {
       const [users, projects, tasks, notifications, announcements, timeEntries, settings] = await Promise.all([
         api.users.getAll(),
@@ -93,7 +95,7 @@ const App: React.FC = () => {
       setTeamSettings(resolveTeamBrand(settings));
       setState(prev => ({
         ...prev,
-        users: users.map((u: any) => ({ ...u, id: String(u.id) })),
+        users: revision !== memberRevision.current ? prev.users : users.map((u: any) => ({ ...u, id: String(u.id) })),
         projects: projects.map((p: any) => ({ ...p, id: String(p.id), createdAt: new Date(p.createdAt).getTime(), scrumMasters: (p.scrumMasters || []).map(String) })),
         tasks: tasks.map((t: any) => ({ 
           ...t, 
@@ -661,8 +663,20 @@ const App: React.FC = () => {
                     await fetchData();
                   }}
                   onUpdateUser={async (u) => {
-                    await api.users.update(parseInt(u.id), u);
-                    await fetchData();
+                    const { id, ...changes } = u;
+                    const saved = await api.users.update(Number(id), changes);
+                    if (String(saved.id) !== id || (changes.departments &&
+                        JSON.stringify(saved.departments) !== JSON.stringify(changes.departments))) {
+                      throw new Error('The server did not confirm the new departments. Please retry.');
+                    }
+                    // A roster poll started before this save may still contain the old member.
+                    memberRevision.current++;
+                    const member = { ...saved, id };
+                    setState(prev => ({
+                      ...prev,
+                      users: prev.users.map(existing => existing.id === id ? member : existing),
+                      currentUser: prev.currentUser?.id === id ? member : prev.currentUser,
+                    }));
                   }}
                   onDeleteUser={async (id) => {
                     await api.users.delete(parseInt(id));

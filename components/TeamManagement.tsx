@@ -32,7 +32,7 @@ interface TeamProps {
   state: AppState;
   onMembersImported: () => Promise<void>;
   onAddUser: (user: User) => void;
-  onUpdateUser: (user: User) => void;
+  onUpdateUser: (user: Pick<User, 'id'> & Partial<User>) => Promise<void>;
   onDeleteUser: (userId: string) => void;
 }
 
@@ -106,6 +106,9 @@ const TeamManagement: React.FC<TeamProps> = ({ state, onAddUser, onUpdateUser, o
   const [roleFilter, setRoleFilter] = useState<Role | 'All'>('All');
   const [isImporting, setIsImporting] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
+  const [savingMember, setSavingMember] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const originalMember = React.useRef<User | null>(null);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [selectedUserForStats, setSelectedUserForStats] = useState<User | null>(null);
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
@@ -649,7 +652,7 @@ const TeamManagement: React.FC<TeamProps> = ({ state, onAddUser, onUpdateUser, o
                         <div className="absolute top-4 md:top-8 right-4 md:right-8 flex gap-1 md:gap-2 opacity-100 md:opacity-0 group-hover:opacity-100 transition-all duration-300">
                           {canEditUsers && (
                             <button 
-                                onClick={() => setEditingUser(user)}
+                                onClick={() => { originalMember.current = user; setSaveError(''); setEditingUser(user); }}
                                 className="p-2 md:p-3 text-slate-300 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-xl md:rounded-2xl transition-all"
                                 title="Manage User"
                             >
@@ -1027,12 +1030,12 @@ const TeamManagement: React.FC<TeamProps> = ({ state, onAddUser, onUpdateUser, o
                         <h2 className="text-2xl md:text-4xl font-black text-slate-900 dark:text-white tracking-tighter uppercase mb-1 md:mb-2">Manage Member</h2>
                         <p className="text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest text-[9px] md:text-xs">Editing {editingUser.name}</p>
                       </div>
-                      <button onClick={() => { setEditingUser(null); setUsernameError(''); }} className="p-2 md:p-3 bg-slate-50 dark:bg-slate-700 rounded-xl hover:text-red-600 transition-all dark:text-slate-300">
+                      <button disabled={savingMember} onClick={() => { setEditingUser(null); setUsernameError(''); }} className="p-2 md:p-3 bg-slate-50 dark:bg-slate-700 rounded-xl hover:text-red-600 transition-all dark:text-slate-300">
                         <X size={20} />
                       </button>
                     </div>
 
-                    <div className="flex-1 overflow-auto space-y-6 md:space-y-10 pr-2 kanban-scroll">
+                    <fieldset disabled={savingMember} className="min-w-0 flex-1 overflow-auto space-y-6 md:space-y-10 pr-2 kanban-scroll">
                         {isCoach && (
                           <section>
                             <label className="block text-[9px] md:text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3 md:mb-4 flex items-center gap-2">
@@ -1100,14 +1103,29 @@ const TeamManagement: React.FC<TeamProps> = ({ state, onAddUser, onUpdateUser, o
                             <label className="block text-[9px] md:text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3 md:mb-4 flex items-center gap-2">
                                 <Settings size={12} className="text-teamColor" /> Departments
                             </label>
+                            <p className="mb-3 text-sm text-slate-600">Select all that apply. Deselect a department to leave it. The team list groups members by their primary department.</p>
+                            {editingUser.departments.length > 0 && (
+                              <label className="block mb-3 text-sm font-bold">Primary department
+                                <select className="block mt-1 w-full rounded-lg border p-2 bg-white text-black"
+                                  value={editingUser.departments[0]}
+                                  onChange={e => {
+                                    const primary = e.target.value as Department;
+                                    setEditingUser({ ...editingUser, departments: [primary, ...editingUser.departments.filter(d => d !== primary)] });
+                                  }}>
+                                  {editingUser.departments.map(d => <option key={d}>{d}</option>)}
+                                </select>
+                              </label>
+                            )}
                             <div className="grid grid-cols-2 gap-2 md:gap-3">
                                 {deptNames.map(dept => (
                                     <button
+                                        aria-pressed={editingUser.departments.includes(dept as Department)}
                                         key={dept}
                                         onClick={() => {
                                             const newDepts = (editingUser.departments as string[]).includes(dept)
                                                 ? editingUser.departments.filter(d => d !== dept)
-                                                : [...editingUser.departments, dept as any];
+                                                : dept === 'Unassigned' ? [dept as Department]
+                                                : [...editingUser.departments.filter(d => String(d) !== 'Unassigned'), dept as Department];
                                             setEditingUser({ ...editingUser, departments: newDepts });
                                         }}
                                         className={`p-3 md:p-4 rounded-xl md:rounded-2xl border-2 text-[10px] md:text-xs font-black uppercase transition-all text-left flex items-center justify-between ${
@@ -1137,20 +1155,36 @@ const TeamManagement: React.FC<TeamProps> = ({ state, onAddUser, onUpdateUser, o
                             <p className="text-[8px] md:text-[9px] text-slate-400 dark:text-slate-500 mt-2 text-center uppercase font-bold italic">Resets to default: "password"</p>
                           </section>
                         )}
-                    </div>
+                    </fieldset>
 
                     <div className="pt-6 md:pt-10">
-                        <button 
-                            onClick={() => {
-                                if (usernameError) return;
-                                onUpdateUser(editingUser);
-                                setEditingUser(null);
-                                setUsernameError('');
+                        {saveError && <p role="alert" className="mb-3 text-sm text-red-600 dark:text-red-400">{saveError}</p>}
+                        <button
+                            onClick={async () => {
+                                const before = originalMember.current;
+                                if (!before || usernameError || savingMember) return;
+                                setSaveError('');
+                                setSavingMember(true);
+                                try {
+                                  const { id, name, username, roles, departments } = editingUser;
+                                  await onUpdateUser({ id,
+                                    ...(name !== before.name && { name }),
+                                    ...(username !== before.username && { username }),
+                                    ...(roles !== before.roles && { roles }),
+                                    ...(departments !== before.departments && { departments }),
+                                  });
+                                  setEditingUser(null);
+                                  setUsernameError('');
+                                } catch (error) {
+                                  setSaveError(error instanceof Error ? error.message : 'Could not save changes. Please retry.');
+                                } finally {
+                                  setSavingMember(false);
+                                }
                             }}
-                            disabled={!!usernameError}
+                            disabled={!!usernameError || savingMember}
                             className={`w-full py-4 md:py-6 font-black rounded-xl md:rounded-[32px] shadow-2xl transition-all uppercase tracking-widest text-xs md:text-sm ${usernameError ? 'bg-slate-300 dark:bg-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed' : 'bg-teamColor text-white hover:opacity-90 shadow-teamColor/20'}`}
                         >
-                            Save Changes
+                            {savingMember ? 'Saving…' : 'Save Changes'}
                         </button>
                     </div>
                 </div>
